@@ -15,9 +15,6 @@ class VectorStore:
     def get_chunk_id(self, vector_id: str) -> str | None:
         return self.chunk_map.get(vector_id)
 
-    def get_vector_id(self, chunk_id: str) -> str | None:
-        return self.vector_map.get(chunk_id)
-
     def to_dict(self) -> list[dict]:
         return [
             {"vector_id": vid, "chunk_id": cid, "vector": vec}

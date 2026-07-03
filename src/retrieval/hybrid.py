@@ -1,7 +1,15 @@
 import json
+import re
 import time
 from pathlib import Path
 from typing import Optional
+
+import numpy as np
+
+try:
+    import faiss
+except ImportError:
+    faiss = None
 
 from src.config.constants import CHUNKS_FILE
 from src.config.settings import settings
@@ -48,7 +56,13 @@ class HybridRetriever:
                 chunks = json.load(f)
             self.chunks_by_id = {c["chunk_id"]: c for c in chunks}
 
-    def retrieve(self, query: str, top_k: int | None = None) -> HybridResult:
+    def retrieve(
+        self,
+        query: str,
+        top_k: int | None = None,
+        session_vectors: np.ndarray | None = None,
+        session_chunks: list[dict] | None = None,
+    ) -> HybridResult:
         if not self.faiss.is_loaded:
             raise RetrievalError("FAISS index not loaded. Call load() first.")
 
@@ -102,7 +116,46 @@ class HybridRetriever:
                     metadata=chunk.get("metadata", {}),
                 )
 
+        if faiss is not None and session_vectors is not None and session_chunks is not None and len(session_vectors) > 0:
+            session_start = time.monotonic()
+            qv = np.array([query_vec], dtype=np.float32)
+            faiss.normalize_L2(qv)
+            sv = session_vectors.copy()
+            faiss.normalize_L2(sv)
+            sims = qv @ sv.T
+            top_session = np.argsort(-sims[0])[:max(3, k // 2)]
+            for idx in top_session:
+                score = float(sims[0][idx])
+                if score < 0.1:
+                    continue
+                chunk = session_chunks[idx] if idx < len(session_chunks) else {}
+                chunk_id = chunk.get("chunk_id", f"session/{idx}")
+                if chunk_id in results:
+                    if results[chunk_id].vector_score is None or score > results[chunk_id].vector_score:
+                        results[chunk_id].vector_score = score
+                        results[chunk_id].vector_rank = 0
+                    continue
+                results[chunk_id] = RetrievalResult(
+                    chunk_id=chunk_id,
+                    text=chunk.get("text", ""),
+                    heading=chunk.get("heading"),
+                    chunk_type=chunk.get("chunk_type", "session"),
+                    hierarchy_level=chunk.get("hierarchy_level", 0),
+                    vector_score=score,
+                    vector_rank=0,
+                    document_title=chunk.get("metadata", {}).get("source_doc_title", chunk.get("document_id", "Uploaded Document")),
+                    act_name=chunk.get("metadata", {}).get("act_name", chunk.get("document_id", "Uploaded")),
+                    metadata=chunk.get("metadata", {}),
+                )
+
         self._compute_combined_scores(results)
+
+        for r in results.values():
+            if r.bm25_score is None and r.vector_score is not None:
+                r.combined_score = max(r.combined_score, r.vector_score * 0.8)
+
+        self._boost_exact_match(query, results, self.chunks_by_id)
+        self._normalize_combined_scores(results)
         sorted_results = sorted(
             results.values(), key=lambda r: r.combined_score, reverse=True
         )[:k]
@@ -121,6 +174,56 @@ class HybridRetriever:
             bm25_latency_ms=round(bm25_elapsed, 2),
             reranker_latency_ms=round(reranker_elapsed, 2),
         )
+
+    @staticmethod
+    def _boost_exact_match(
+        query: str,
+        results: dict[str, RetrievalResult],
+        chunks_by_id: dict[str, dict],
+    ) -> None:
+        m = re.search(r'\b(?:article|section)\s+(\d+[A-Z]?)\b', query, re.IGNORECASE)
+        if not m:
+            return
+        target_num = m.group(1)
+        is_article = bool(re.search(r'\barticle\b', query, re.IGNORECASE))
+        for r in results.values():
+            if r.metadata.get("section_number") != target_num:
+                continue
+            if is_article and r.act_name != "Constitution of India":
+                continue
+            r.combined_score += 0.5
+            return
+        for cid, chunk in chunks_by_id.items():
+            meta = chunk.get("metadata", {})
+            if meta.get("section_number") != target_num:
+                continue
+            if is_article and meta.get("act_name") != "Constitution of India":
+                continue
+            nr = RetrievalResult(
+                chunk_id=cid,
+                text=chunk.get("text", ""),
+                heading=chunk.get("heading"),
+                chunk_type=chunk.get("chunk_type", ""),
+                hierarchy_level=chunk.get("hierarchy_level", 0),
+                vector_score=0.0,
+                bm25_score=0.0,
+                combined_score=1.0,
+                document_title=meta.get("source_doc_title", ""),
+                act_name=meta.get("act_name"),
+                metadata=meta,
+            )
+            results[cid] = nr
+            return
+
+    @staticmethod
+    def _normalize_combined_scores(results: dict[str, RetrievalResult]) -> None:
+        scores = [r.combined_score for r in results.values()]
+        if not scores:
+            return
+        mx = max(scores)
+        if mx > 1.0:
+            for r in results.values():
+                r.combined_score = r.combined_score / mx
 
     def _compute_combined_scores(
         self, results: dict[str, RetrievalResult]

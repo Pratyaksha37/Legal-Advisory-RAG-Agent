@@ -16,10 +16,6 @@ class TextCleaner:
         return text
 
     @staticmethod
-    def strip_non_ascii(text: str) -> str:
-        return re.sub(r"[^\x20-\x7E\n]", "", text)
-
-    @staticmethod
     def strip_common_headers_footers(text: str) -> str:
         lines = text.split("\n")
         cleaned = []

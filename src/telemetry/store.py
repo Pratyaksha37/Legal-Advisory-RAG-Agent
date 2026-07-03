@@ -1,9 +1,7 @@
-import json
 from datetime import datetime
 from pathlib import Path
 
 from src.config.settings import settings
-from src.core.logging import logger
 from src.telemetry.models import TelemetryEvent
 
 

@@ -4,15 +4,10 @@ from typing import Optional
 from src.api.request_models import AskResponse, RetrievedDocInfo
 from src.confidence import ConfidenceEngine
 from src.core.logging import logger
-from src.generation import (
-    InferencePipeline,
-    LLMClient,
-    PromptBuilder,
-    QueryRewriter,
-)
+from src.generation import LLMClient, PromptBuilder
+from src.generation.query_rewriter import QueryRewriter
 from src.guardrails import (
     CitationEnforcer,
-    ConfidenceThreshold,
     Disclaimer,
     InjectionDetector,
     ScopeChecker,
@@ -32,7 +27,6 @@ class PipelineOrchestrator:
         self.injection_detector = InjectionDetector()
         self.scope_checker = ScopeChecker()
         self.citation_enforcer = CitationEnforcer()
-        self.confidence_threshold = ConfidenceThreshold()
         self.disclaimer = Disclaimer()
         self.confidence_engine = ConfidenceEngine()
         self.prompt_builder = PromptBuilder()
@@ -50,9 +44,23 @@ class PipelineOrchestrator:
             self.llm = LLMClient()
         except Exception as e:
             logger.warning("LLM not available", error=str(e))
+        self._warmup()
         logger.info("Pipeline initialized")
 
-    async def ask(self, query: str, top_k: Optional[int] = None) -> AskResponse:
+    def _warmup(self) -> None:
+        try:
+            self.retriever.embeddings.encode_single("warmup")
+            logger.info("Embedding model warmed up")
+        except Exception as e:
+            logger.warning("Embedding warmup failed", error=str(e))
+
+    async def ask(
+        self,
+        query: str,
+        top_k: Optional[int] = None,
+        session_vectors=None,
+        session_chunks=None,
+    ) -> AskResponse:
         span_id = self.telemetry.start_query(query)
         start_time = time.monotonic()
         guardrail_results: dict[str, bool] = {}
@@ -60,24 +68,25 @@ class PipelineOrchestrator:
         response_text = ""
         confidence_score = 0.0
         confidence_details: dict[str, float] = {}
+        hybrid_result = None
 
         try:
             passed, reason = self.injection_detector.check(query)
             guardrail_results["injection"] = passed
             if not passed:
                 response_text = self.prompt_builder.build_refusal_prompt(reason)
-                return self._build_response(query, response_text, guardrail_results, confidence_score, confidence_details, start_time, span_id, top_k=top_k)
+                return self._build_response(query, response_text, guardrail_results, confidence_score, confidence_details, start_time, span_id, hybrid_result=None)
 
             passed, reason = self.scope_checker.check(query)
             guardrail_results["scope"] = passed
             if not passed:
                 response_text = self.prompt_builder.build_refusal_prompt(reason)
-                return self._build_response(query, response_text, guardrail_results, confidence_score, confidence_details, start_time, span_id, top_k=top_k)
+                return self._build_response(query, response_text, guardrail_results, confidence_score, confidence_details, start_time, span_id, hybrid_result=None)
 
             if self.query_rewriter:
                 query = self.query_rewriter.rewrite(query)
 
-            hybrid_result = self.retriever.retrieve(query, top_k=top_k)
+            hybrid_result = self.retriever.retrieve(query, top_k=top_k, session_vectors=session_vectors, session_chunks=session_chunks)
             self.telemetry.log_retrieval(
                 span_id,
                 [r.chunk_id for r in hybrid_result.results],
@@ -89,7 +98,7 @@ class PipelineOrchestrator:
             guardrail_results["retrieval"] = len(hybrid_result.results) > 0
             if not hybrid_result.results:
                 response_text = self.prompt_builder.build_refusal_prompt("No relevant legal documents found.")
-                return self._build_response(query, response_text, guardrail_results, confidence_score, confidence_details, start_time, span_id, top_k=top_k)
+                return self._build_response(query, response_text, guardrail_results, confidence_score, confidence_details, start_time, span_id, hybrid_result=None)
 
             if self.llm:
                 gen_result = self.llm.generate(
@@ -134,30 +143,35 @@ class PipelineOrchestrator:
             self.telemetry.log_confidence(span_id, confidence_score, confidence_details)
             self.telemetry.complete(span_id, response=response_text, error=error)
 
-        return self._build_response(query, response_text, guardrail_results, confidence_score, confidence_details, start_time, span_id, top_k=top_k)
+        return self._build_response(query, response_text, guardrail_results, confidence_score, confidence_details, start_time, span_id, hybrid_result=hybrid_result)
 
     def _build_response(
         self, query: str, response_text: str, guardrail_results: dict[str, bool],
         confidence_score: float, confidence_details: dict[str, float],
-        start_time: float, span_id: str, top_k: int | None = None
+        start_time: float, span_id: str, top_k: int | None = None,
+        hybrid_result=None,
     ) -> AskResponse:
         latency = (time.monotonic() - start_time) * 1000
         retrieved_docs: list[RetrievedDocInfo] = []
-        if self.retriever and guardrail_results.get("retrieval", False):
+        results_list = []
+        if hybrid_result is not None:
+            results_list = hybrid_result.results
+        elif self.retriever and guardrail_results.get("retrieval", False):
             hybrid_result = self.retriever.retrieve(query, top_k=top_k)
-            for r in hybrid_result.results:
-                retrieved_docs.append(
-                    RetrievedDocInfo(
-                        chunk_id=r.chunk_id,
-                        heading=r.heading,
-                        document_title=r.document_title,
-                        act_name=r.act_name,
-                        vector_score=r.vector_score,
-                        bm25_score=r.bm25_score,
-                        combined_score=r.combined_score,
-                        reranker_score=r.reranker_score,
-                    )
+            results_list = hybrid_result.results
+        for r in results_list:
+            retrieved_docs.append(
+                RetrievedDocInfo(
+                    chunk_id=r.chunk_id,
+                    heading=r.heading,
+                    document_title=r.document_title,
+                    act_name=r.act_name,
+                    vector_score=r.vector_score,
+                    bm25_score=r.bm25_score,
+                    combined_score=r.combined_score,
+                    reranker_score=r.reranker_score,
                 )
+            )
 
         return AskResponse(
             answer=response_text,

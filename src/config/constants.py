@@ -1,25 +1,7 @@
-from enum import Enum
-
-
-class LegalDocumentType(str, Enum):
-    CONSTITUTION_ARTICLE = "constitution_article"
-    ACT = "act"
-    SECTION = "section"
-    RULE = "rule"
-    NOTIFICATION = "notification"
-    JUDGMENT = "judgment"
-    CUSTOM = "custom"
-
-
-LEGAL_DOCUMENT_TYPES: list[str] = [t.value for t in LegalDocumentType]
-
-
 SUPPORTED_EXTENSIONS: set[str] = {".pdf", ".docx", ".txt", ".json"}
 
 
 DEFAULT_CHUNK_SIZE: int = 1024
-DEFAULT_CHUNK_OVERLAP: int = 50
-MAX_CHUNK_SIZE: int = 2048
 
 
 HIERARCHY_PATTERNS: dict[str, str] = {
@@ -33,7 +15,6 @@ HIERARCHY_PATTERNS: dict[str, str] = {
 
 EMBEDDING_DIMENSION: int = 1024
 EMBEDDING_BATCH_SIZE: int = 32
-EMBEDDING_NORMALIZE: bool = True
 
 
 FAISS_INDEX_FILE: str = "index.faiss"

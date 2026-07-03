@@ -22,6 +22,7 @@ Thumbs.db
 
 # Data
 data/raw/*
+data/uploads/*
 data/corpus/*
 data/embeddings/*
 data/indexes/faiss/*
@@ -29,6 +30,7 @@ data/indexes/bm25/*
 data/telemetry/*
 data/evaluation/*
 !data/raw/.gitkeep
+!data/uploads/.gitkeep
 !data/corpus/.gitkeep
 !data/embeddings/.gitkeep
 !data/indexes/faiss/.gitkeep

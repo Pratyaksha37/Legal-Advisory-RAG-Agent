@@ -60,9 +60,4 @@ class TestDependencies:
         result = get_pipeline(mock_request)
         assert result == "pipeline"
 
-    def test_get_telemetry(self):
-        from src.api.dependencies import get_telemetry
-        mock_request = MagicMock()
-        mock_request.app.state.telemetry = "telemetry"
-        result = get_telemetry(mock_request)
-        assert result == "telemetry"
+

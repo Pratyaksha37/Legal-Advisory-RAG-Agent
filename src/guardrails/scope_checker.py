@@ -10,6 +10,8 @@ IN_SCOPE_TERMS: list[re.Pattern] = [
     re.compile(r"\b(murder|theft|robbery|assault|fraud|cheating|defamation|dowry|rape|kidnapping)\b", re.IGNORECASE),
     re.compile(r"\b(contract|property|evidence|civil|writ|petition|appeal)\b", re.IGNORECASE),
     re.compile(r"\b(legal|law|statute|legislation|ordinance|regulation)\b", re.IGNORECASE),
+    re.compile(r"\bright\s+to\s+\w+", re.IGNORECASE),
+    re.compile(r"\b(constitution|fundamental|equality|freedom|liberty|justice)\b", re.IGNORECASE),
 ]
 
 
@@ -31,5 +33,4 @@ class ScopeChecker:
         for pattern in IN_SCOPE_TERMS:
             if pattern.search(query):
                 return True, ""
-        has_question = "?" in query or query.strip().endswith("?")
-        return has_question, ""
+        return True, ""

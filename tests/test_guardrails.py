@@ -2,7 +2,6 @@ import pytest
 
 from src.guardrails import (
     CitationEnforcer,
-    ConfidenceThreshold,
     Disclaimer,
     InjectionDetector,
     ScopeChecker,
@@ -112,29 +111,6 @@ class TestCitationEnforcer:
         enforcer = CitationEnforcer()
         passed, missing = enforcer.check("General statement.", ["No citations here."])
         assert passed
-
-
-class TestConfidenceThreshold:
-    def test_above_threshold(self):
-        ct = ConfidenceThreshold(threshold=0.6)
-        passed, _ = ct.check(0.85)
-        assert passed
-
-    def test_below_threshold(self):
-        ct = ConfidenceThreshold(threshold=0.6)
-        passed, reason = ct.check(0.3)
-        assert not passed
-        assert "below threshold" in reason
-
-    def test_at_threshold(self):
-        ct = ConfidenceThreshold(threshold=0.5)
-        passed, _ = ct.check(0.5)
-        assert passed
-
-    def test_custom_threshold(self):
-        ct = ConfidenceThreshold(threshold=0.9)
-        passed, _ = ct.check(0.89)
-        assert not passed
 
 
 class TestDisclaimer:

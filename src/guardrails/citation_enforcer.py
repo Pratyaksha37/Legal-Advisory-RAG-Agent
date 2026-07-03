@@ -2,18 +2,24 @@ import re
 
 class CitationEnforcer:
     def check(self, response: str, retrieved_texts: list[str]) -> tuple[bool, list[str]]:
+        if not retrieved_texts:
+            return False, ["No retrieved texts to check"]
+
         response_lower = response.lower()
-        missing: list[str] = []
 
-        for i, text in enumerate(retrieved_texts):
-            citations = self._extract_citations(text)
-            for citation in citations:
-                if citation.lower() not in response_lower:
-                    missing.append(citation)
+        all_citations: list[str] = []
+        for text in retrieved_texts:
+            all_citations.extend(self._extract_citations(text))
+        all_citations = list(set(all_citations))
 
-        if missing:
-            return False, missing
-        return True, []
+        if not all_citations:
+            return True, []
+
+        found = [c for c in all_citations if c.lower() in response_lower]
+        missing = [c for c in all_citations if c not in found]
+
+        ratio = len(found) / len(all_citations) if all_citations else 1.0
+        return ratio >= 0.3, missing
 
     @staticmethod
     def _extract_citations(text: str) -> list[str]:

@@ -1,5 +1,5 @@
 from src.config.constants import CONFIDENCE_WEIGHTS
-from src.retrieval.retrieval_result import HybridResult, RetrievalResult
+from src.retrieval.retrieval_result import HybridResult
 
 
 class ConfidenceResult:
@@ -33,7 +33,7 @@ class ConfidenceEngine:
         response_text: str | None = None,
     ) -> ConfidenceResult:
         retrieval_score = self._compute_retrieval_score(retrieval_result)
-        citation_score = 1.0 if citation_ok else 0.3
+        citation_score = 0.2 if not citation_ok else 1.0
         guardrail_score = self._compute_guardrail_score(guardrail_results)
         supporting_count = len(retrieval_result.results) if retrieval_result.results else 0
 
@@ -61,13 +61,10 @@ class ConfidenceEngine:
         bm25_scores = [
             r.bm25_score for r in result.results if r.bm25_score is not None
         ]
-        avg_vec = sum(vec_scores) / len(vec_scores) if vec_scores else 0.0
-        bm25_norm = 0.0
-        if bm25_scores:
-            max_bm25 = max(bm25_scores)
-            bm25_norm = sum(bm25_scores) / len(bm25_scores) / max_bm25 if max_bm25 > 0 else 0.0
+        max_vec = max(vec_scores) if vec_scores else 0.0
+        max_bm25 = max(bm25_scores) if bm25_scores else 0.0
         coverage = min(len(result.results) / 5.0, 1.0)
-        return (avg_vec * 0.5 + bm25_norm * 0.3 + coverage * 0.2)
+        return (max_vec * 0.6 + max_bm25 * 0.2 + coverage * 0.2)
 
     @staticmethod
     def _compute_guardrail_score(results: dict[str, bool]) -> float:

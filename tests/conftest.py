@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from src.chunking.chunk_models import DocumentChunk
-from src.config.constants import LegalDocumentType
+from src.schema import LegalDocumentType
 from src.ingestion.base import DocumentData
 from src.retrieval.retrieval_config import RetrievalConfig
 from src.retrieval.retrieval_result import RetrievalResult

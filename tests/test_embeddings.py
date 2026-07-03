@@ -17,7 +17,6 @@ class TestVectorStore:
         vs.add("vec/001", "chk/001", [0.1, 0.2, 0.3])
         assert len(vs) == 1
         assert vs.get_chunk_id("vec/001") == "chk/001"
-        assert vs.get_vector_id("chk/001") == "vec/001"
         assert vs.get_vector("vec/001") == [0.1, 0.2, 0.3]
 
     def test_to_dict(self):

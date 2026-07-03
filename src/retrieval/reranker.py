@@ -20,8 +20,10 @@ class CrossEncoderReranker(Reranker):
 
     def _load_model(self):
         if self._model is None:
+            import os
+            os.environ["TOKENIZERS_PARALLELISM"] = "false"
             from sentence_transformers import CrossEncoder
-            self._model = CrossEncoder(self.model_name)
+            self._model = CrossEncoder(self.model_name, device="cpu")
             logger.info("Loaded cross-encoder model", model=self.model_name)
 
     def rerank(

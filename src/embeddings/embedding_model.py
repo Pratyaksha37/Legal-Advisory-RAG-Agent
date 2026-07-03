@@ -12,7 +12,9 @@ class EmbeddingModel:
 
     def load(self) -> None:
         if self._model is None:
-            self._model = SentenceTransformer(self.model_name)
+            import os
+            os.environ["TOKENIZERS_PARALLELISM"] = "false"
+            self._model = SentenceTransformer(self.model_name, device="cpu")
 
     @property
     def model(self) -> SentenceTransformer:     

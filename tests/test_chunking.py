@@ -1,7 +1,7 @@
 import pytest
 
 from src.chunking import ChunkResult, DocumentChunk, HierarchicalChunker
-from src.config.constants import LegalDocumentType
+from src.schema import LegalDocumentType
 from src.schema.legal_document import LegalDocument
 
 

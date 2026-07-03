@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from src.ingestion.base import DocumentLoader
+from src.ingestion.base import DocumentData, DocumentLoader
 from src.ingestion.docx_loader import DOCXLoader
 from src.ingestion.json_loader import JSONLoader
 from src.ingestion.pdf_loader import PDFLoader
@@ -22,13 +22,8 @@ class LoaderFactory:
                 return loader
         raise ValueError(f"Unsupported file extension: {ext}")
 
-    def register_loader(self, loader: DocumentLoader) -> None:
-        self._loaders.append(loader)
 
-
-def load_document(path: str) -> "DocumentData":
-    from src.ingestion.base import DocumentData
-
+def load_document(path: str) -> DocumentData:
     factory = LoaderFactory()
     loader = factory.get_loader(path)
     return loader.load(path)

@@ -1,0 +1,132 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ivory: #f8f5f0;
+  --color-parchment: #f2ede4;
+  --color-cream: #ede6d8;
+  --color-warm-white: #faf8f5;
+  --color-navy-900: #0f172a;
+  --color-navy-800: #1e293b;
+  --color-navy-700: #334155;
+  --color-navy-600: #475569;
+  --color-navy-500: #64748b;
+  --color-navy-400: #94a3b8;
+  --color-bronze: #b8860b;
+  --color-bronze-light: #d4a843;
+  --color-saffron: #f4a81c;
+  --color-gold: #c9a84c;
+  --color-emerald: #2d6a4f;
+  --color-emerald-light: #40916c;
+  --color-rose: #9f1239;
+  --color-rose-light: #e11d48;
+  --font-serif: "Playfair Display", "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Inter", "Geist", system-ui, sans-serif;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  background-color: var(--color-ivory);
+  color: var(--color-navy-900);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+  opacity: 0.5;
+}
+
+.bg-grid {
+  background-image:
+    linear-gradient(rgba(15, 23, 42, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 23, 42, 0.03) 1px, transparent 1px);
+  background-size: 60px 60px;
+}
+
+.bg-radial-warm {
+  background: radial-gradient(ellipse at 50% 0%, rgba(201, 168, 76, 0.08) 0%, transparent 70%);
+}
+
+.bg-radial-navy {
+  background: radial-gradient(ellipse at 50% 0%, rgba(15, 23, 42, 0.03) 0%, transparent 70%);
+}
+
+.glass {
+  background: rgba(248, 245, 240, 0.7);
+  backdrop-filter: blur(20px) saturate(1.2);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.search-glass {
+  background: rgba(248, 245, 240, 0.6);
+  backdrop-filter: blur(40px) saturate(1.5);
+  -webkit-backdrop-filter: blur(40px) saturate(1.5);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow:
+    0 0 0 1px rgba(15, 23, 42, 0.04),
+    0 8px 32px rgba(15, 23, 42, 0.06),
+    0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.search-glass:focus-within {
+  border-color: rgba(201, 168, 76, 0.3);
+  box-shadow:
+    0 0 0 1px rgba(201, 168, 76, 0.15),
+    0 8px 40px rgba(15, 23, 42, 0.08),
+    0 0 60px rgba(201, 168, 76, 0.06);
+}
+
+.source-card {
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  background: rgba(255, 255, 255, 0.5);
+  transition: all 0.3s ease;
+}
+
+.source-card:hover {
+  border-color: rgba(201, 168, 76, 0.2);
+  background: rgba(255, 255, 255, 0.7);
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+}
+
+.score-badge {
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.score-high { background: rgba(45, 106, 79, 0.1); color: var(--color-emerald); }
+.score-medium { background: rgba(201, 168, 76, 0.12); color: var(--color-bronze); }
+.score-low { background: rgba(159, 18, 57, 0.08); color: var(--color-rose); }
+
+@keyframes pulse-subtle {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
+}
+.animate-pulse-subtle { animation: pulse-subtle 3s ease-in-out infinite; }
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(15, 23, 42, 0.15); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(15, 23, 42, 0.25); }
+::selection { background: rgba(201, 168, 76, 0.25); color: var(--color-navy-900); }
+.text-balance { text-wrap: balance; }
+
+.citation-marker {
+  color: var(--color-bronze);
+  font-weight: 500;
+  cursor: pointer;
+  border-bottom: 1px dotted rgba(184, 134, 11, 0.3);
+  transition: border-color 0.2s;
+}
+.citation-marker:hover { border-bottom-color: var(--color-bronze); }

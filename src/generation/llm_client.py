@@ -1,4 +1,4 @@
-from groq import Groq
+from openai import OpenAI
 
 from src.config.settings import settings
 from src.core.exceptions import GenerationError
@@ -15,13 +15,20 @@ class GenerationResult:
 
 class LLMClient:
     def __init__(self):
-        api_key = settings.groq_api_key
+        api_key = settings.llm_api_key
         if not api_key:
-            raise GenerationError("GROQ_API_KEY is not set")
-        self.client = Groq(api_key=api_key)
+            raise GenerationError("LLM_API_KEY is not set")
+        if not api_key.startswith("nvapi-"):
+            raise GenerationError("LLM_API_KEY has invalid format (should start with nvapi-)")
+        self.client = OpenAI(
+            base_url=settings.llm_base_url,
+            api_key=api_key,
+            timeout=60.0,
+        )
         self.model = settings.llm_model_name
         self.temperature = settings.llm_temperature
         self.max_tokens = settings.llm_max_tokens
+        self.top_p = settings.llm_top_p
 
     def generate(self, prompt: str) -> GenerationResult:
         import time
@@ -33,6 +40,7 @@ class LLMClient:
                 messages=[{"role": "user", "content": prompt}],
                 temperature=self.temperature,
                 max_tokens=self.max_tokens,
+                top_p=self.top_p,
             )
         except Exception as e:
             raise GenerationError(f"LLM call failed: {e}") from e
@@ -40,9 +48,9 @@ class LLMClient:
         elapsed = (time.monotonic() - start) * 1000
         choice = response.choices[0]
         usage = {
-            "prompt_tokens": response.usage.prompt_tokens,
-            "completion_tokens": response.usage.completion_tokens,
-            "total_tokens": response.usage.total_tokens,
+            "prompt_tokens": response.usage.prompt_tokens if response.usage else 0,
+            "completion_tokens": response.usage.completion_tokens if response.usage else 0,
+            "total_tokens": response.usage.total_tokens if response.usage else 0,
         }
 
         logger.info(

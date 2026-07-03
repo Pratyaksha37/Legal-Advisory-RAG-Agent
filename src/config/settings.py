@@ -9,11 +9,14 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    groq_api_key: str = ""
-    llm_model_name: str = "llama-3.3-70b-versatile"
-    llm_temperature: float = 0.0
-    llm_max_tokens: int = 2048
+    llm_api_key: str = ""
+    llm_base_url: str = "https://integrate.api.nvidia.com/v1"
+    llm_model_name: str = "openai/gpt-oss-120b"
+    llm_temperature: float = 1.0
+    llm_max_tokens: int = 1024
+    llm_top_p: float = 1.0
 
+    use_cross_encoder: int = 0
     embedding_model_name: str = "BAAI/bge-large-en-v1.5"
 
     corpus_path: str = "data/corpus"
@@ -22,12 +25,14 @@ class Settings(BaseSettings):
     embeddings_path: str = "data/embeddings"
     telemetry_path: str = "data/telemetry"
 
-    retrieval_top_k: int = 10
+    retrieval_top_k: int = 5
     vector_weight: float = 0.5
     bm25_weight: float = 0.5
     fusion_method: str = "rrf"
 
-    confidence_threshold: float = 0.6
+    confidence_threshold: float = 0.35
+
+    cors_origins: str = "http://localhost:3000,http://localhost:5173"
 
     log_level: str = "INFO"
     app_name: str = "legal-rag"

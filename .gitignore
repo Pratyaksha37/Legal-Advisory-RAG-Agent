@@ -21,7 +21,6 @@ build/
 Thumbs.db
 
 # Data
-data/raw/*
 data/uploads/*
 data/corpus/*
 data/embeddings/*

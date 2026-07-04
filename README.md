@@ -71,7 +71,3 @@ src/
 ├── config/          # Settings
 └── main.py          # App entry point
 ```
-
-## License
-
-MIT

@@ -19,8 +19,6 @@ class LLMClient:
         api_key = settings.llm_api_key
         if not api_key:
             raise GenerationError("LLM_API_KEY is not set")
-        if not api_key.startswith("nvapi-"):
-            raise GenerationError("LLM_API_KEY has invalid format (should start with nvapi-)")
         self.client = OpenAI(
             base_url=settings.llm_base_url,
             api_key=api_key,

@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 import numpy as np
+from langsmith import traceable
 
 try:
     import faiss
@@ -56,6 +57,7 @@ class HybridRetriever:
                 chunks = json.load(f)
             self.chunks_by_id = {c["chunk_id"]: c for c in chunks}
 
+    @traceable(run_type="retriever")
     def retrieve(
         self,
         query: str,

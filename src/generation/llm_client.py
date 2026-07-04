@@ -1,3 +1,4 @@
+from langsmith import traceable
 from openai import OpenAI
 
 from src.config.settings import settings
@@ -30,6 +31,7 @@ class LLMClient:
         self.max_tokens = settings.llm_max_tokens
         self.top_p = settings.llm_top_p
 
+    @traceable(run_type="llm")
     def generate(self, prompt: str) -> GenerationResult:
         import time
         start = time.monotonic()

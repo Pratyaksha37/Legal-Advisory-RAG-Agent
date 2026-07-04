@@ -17,4 +17,4 @@ RUN python scripts/build_indexes.py
 ENV TOKENIZERS_PARALLELISM=false
 ENV JOBLIB_START_METHOD=fork
 EXPOSE 8080
-CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["python", "-m", "uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8080"]

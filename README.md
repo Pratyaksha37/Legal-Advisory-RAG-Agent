@@ -14,10 +14,12 @@ Unlike generic RAG pipelines, this system incorporates a layered guardrail and c
 | **Confidence Engine** | Weighted composite of retrieval, citation, and guardrail scores; answers below threshold are refused |
 | **Telemetry** | End-to-end query tracing with per-stage latency and score logging |
 
+Evaluation uses **RAGAS** (faithfulness, answer relevancy, context precision) for standard RAG quality metrics, and **LangSmith** for continuous regression testing against a 20-pair legal Q&A dataset with keyword-presence and LLM-as-judge evaluators.
+
 ## Tech Stack
 
 | Layer | Technology |
-|-------|-----------|
+|---|---|
 | Frontend | Vite + React + Tailwind v4 + Framer Motion |
 | Backend | Python 3.12 + FastAPI + Uvicorn |
 | Vector Store | FAISS (384-dim) |
@@ -48,8 +50,9 @@ npm run dev
 ## Environment Variables
 
 | Variable | Default | Description |
-|----------|---------|-------------|
+|---|---|---|
 | `NVIDIA_API_KEY` | — | NVIDIA LLM API key |
+| `LANGSMITH_API_KEY` | — | LangSmith API key for tracing and eval |
 | `CORS_ORIGINS` | `http://localhost:3000` | Allowed origins (comma-separated) |
 | `VITE_API_URL` | `http://localhost:8000` | Backend URL for frontend |
 

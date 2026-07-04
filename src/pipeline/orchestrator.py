@@ -1,9 +1,8 @@
 import time
 from typing import Optional
 
-from langsmith import traceable
-
 from src.api.request_models import AskResponse, RetrievedDocInfo
+from src.telemetry.tracing import traceable
 from src.confidence import ConfidenceEngine
 from src.core.logging import logger
 from src.generation import LLMClient, PromptBuilder

@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     llm_temperature: float = 1.0
     llm_max_tokens: int = 1024
     llm_top_p: float = 1.0
+    llm_timeout: float = 120.0
+    llm_max_retries: int = 3
 
     use_cross_encoder: int = 0
     embedding_model_name: str = "BAAI/bge-large-en-v1.5"

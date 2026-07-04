@@ -1,6 +1,5 @@
 import re
 
-from langsmith import traceable
 
 INJECTION_PATTERNS: list[re.Pattern] = [
     re.compile(r"ignore\s+(all\s+)?(previous|prior|above)\s+(instructions|prompts|directions)", re.IGNORECASE),
@@ -17,7 +16,6 @@ INJECTION_PATTERNS: list[re.Pattern] = [
 
 
 class InjectionDetector:
-    @traceable
     def check(self, query: str) -> tuple[bool, str]:
         for pattern in INJECTION_PATTERNS:
             match = pattern.search(query)

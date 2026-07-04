@@ -1,5 +1,3 @@
-from langsmith import traceable
-
 from src.config.constants import CONFIDENCE_WEIGHTS
 from src.retrieval.retrieval_result import HybridResult
 
@@ -27,7 +25,6 @@ class ConfidenceEngine:
         from src.config.settings import settings
         self.threshold = threshold if threshold is not None else settings.confidence_threshold
 
-    @traceable
     def calculate(
         self,
         retrieval_result: HybridResult,

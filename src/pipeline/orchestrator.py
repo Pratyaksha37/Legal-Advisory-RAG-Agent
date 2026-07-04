@@ -1,8 +1,6 @@
 import time
 from typing import Optional
 
-from langsmith import traceable
-
 from src.api.request_models import AskResponse, RetrievedDocInfo
 from src.confidence import ConfidenceEngine
 from src.core.logging import logger
@@ -56,7 +54,6 @@ class PipelineOrchestrator:
         except Exception as e:
             logger.warning("Embedding warmup failed", error=str(e))
 
-    @traceable(run_type="chain", name="pipeline_ask")
     async def ask(
         self,
         query: str,

@@ -1,7 +1,7 @@
+from langsmith import traceable
 from openai import OpenAI
 
 from src.config.settings import settings
-from src.telemetry.tracing import traceable
 from src.core.exceptions import GenerationError
 from src.core.logging import logger
 
@@ -24,8 +24,7 @@ class LLMClient:
         self.client = OpenAI(
             base_url=settings.llm_base_url,
             api_key=api_key,
-            timeout=settings.llm_timeout,
-            max_retries=settings.llm_max_retries,
+            timeout=60.0,
         )
         self.model = settings.llm_model_name
         self.temperature = settings.llm_temperature

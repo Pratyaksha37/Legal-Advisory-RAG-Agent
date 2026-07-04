@@ -1,6 +1,6 @@
 import re
 
-from src.telemetry.tracing import traceable
+from langsmith import traceable
 
 INJECTION_PATTERNS: list[re.Pattern] = [
     re.compile(r"ignore\s+(all\s+)?(previous|prior|above)\s+(instructions|prompts|directions)", re.IGNORECASE),

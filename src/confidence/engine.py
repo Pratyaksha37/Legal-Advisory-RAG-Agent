@@ -1,7 +1,6 @@
-from langsmith import traceable
-
 from src.config.constants import CONFIDENCE_WEIGHTS
 from src.retrieval.retrieval_result import HybridResult
+from src.telemetry.tracing import traceable
 
 
 class ConfidenceResult:

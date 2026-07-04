@@ -1,6 +1,6 @@
 import re
 
-from langsmith import traceable
+from src.telemetry.tracing import traceable
 
 IN_SCOPE_TERMS: list[re.Pattern] = [
     re.compile(r"\b(indian|bharat|bharatiya)\s+(law|legal|constitution|penal|criminal|code|act|section|article|rule|judgment)\b", re.IGNORECASE),

@@ -5,7 +5,8 @@ from pathlib import Path
 from typing import Optional
 
 import numpy as np
-from langsmith import traceable
+
+from src.telemetry.tracing import traceable
 
 try:
     import faiss

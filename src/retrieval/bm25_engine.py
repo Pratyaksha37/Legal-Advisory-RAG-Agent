@@ -1,11 +1,9 @@
 import json
 import pickle
 import re
-import ssl
 import string
 from pathlib import Path
 
-import nltk
 from rank_bm25 import BM25Okapi
 
 from src.config.constants import BM25_CORPUS_FILE, BM25_INDEX_FILE
@@ -13,28 +11,30 @@ from src.config.settings import settings
 from src.core.exceptions import RetrievalError
 from src.core.logging import logger
 
-
-def _ensure_nltk_data() -> None:
-    try:
-        _create_unverified = ssl._create_unverified_context
-    except AttributeError:
-        _create_unverified = None
-
-    resources = ["tokenizers/punkt_tab", "tokenizers/punkt", "corpora/stopwords"]
-    for resource in resources:
-        try:
-            nltk.data.find(resource)
-        except LookupError:
-            try:
-                nltk.download(resource.replace("tokenizers/", "").replace("corpora/", ""), quiet=True)
-            except Exception:
-                if _create_unverified:
-                    ssl._create_default_https_context = _create_unverified
-                    nltk.download(resource.replace("tokenizers/", "").replace("corpora/", ""), quiet=True)
-
-
-_ensure_nltk_data()
-STOPWORDS = set(nltk.corpus.stopwords.words("english"))
+STOPWORDS: frozenset[str] = frozenset({
+    "a", "about", "above", "after", "again", "against", "ain", "all", "am", "an",
+    "and", "any", "are", "aren", "aren't", "as", "at", "be", "because", "been",
+    "before", "being", "below", "between", "both", "but", "by", "can", "couldn",
+    "couldn't", "d", "did", "didn", "didn't", "do", "does", "doesn", "doesn't",
+    "doing", "don", "don't", "down", "during", "each", "few", "for", "from",
+    "further", "had", "hadn", "hadn't", "has", "hasn", "hasn't", "have", "haven",
+    "haven't", "having", "he", "he'd", "he'll", "he's", "her", "here", "hers",
+    "herself", "him", "himself", "his", "how", "i", "i'd", "i'll", "i'm", "i've",
+    "if", "in", "into", "is", "isn", "isn't", "it", "it'd", "it'll", "it's",
+    "its", "itself", "just", "ll", "m", "ma", "me", "mightn", "mightn't", "more",
+    "most", "mustn", "mustn't", "my", "myself", "needn", "needn't", "no", "nor",
+    "not", "now", "o", "of", "off", "on", "once", "only", "or", "other", "our",
+    "ours", "ourselves", "out", "over", "own", "re", "s", "same", "shan",
+    "shan't", "she", "she'd", "she'll", "she's", "should", "should've",
+    "shouldn", "shouldn't", "so", "some", "such", "t", "than", "that", "that'll",
+    "the", "their", "theirs", "them", "themselves", "then", "there", "these",
+    "they", "they'd", "they'll", "they're", "they've", "this", "those",
+    "through", "to", "too", "under", "until", "up", "ve", "very", "was", "wasn",
+    "wasn't", "we", "we'd", "we'll", "we're", "we've", "were", "weren",
+    "weren't", "what", "when", "where", "which", "while", "who", "whom", "why",
+    "will", "with", "won", "won't", "wouldn", "wouldn't", "y", "you", "you'd",
+    "you'll", "you're", "you've", "your", "yours", "yourself", "yourselves",
+})
 
 LEGAL_ABBREVIATIONS: dict[str, str] = {
     "ipc": "indian penal code",
@@ -145,7 +145,7 @@ class BM25Engine:
         text = self._expand_abbreviations(text)
         text = re.sub(rf"[{re.escape(string.punctuation)}]", " ", text)
         text = re.sub(r"\s+", " ", text).strip()
-        tokens = nltk.word_tokenize(text)
+        tokens = text.split()
         return [t for t in tokens if t not in STOPWORDS and len(t) > 1]
 
     @staticmethod

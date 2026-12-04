@@ -1,3 +1,4 @@
+import gc
 import json
 import re
 import time
@@ -99,9 +100,11 @@ class HybridRetriever:
 
         self.faiss.build(vectors_dict, chunk_map)
         self.faiss.save()
+        del vectors, vectors_dict, chunk_map
 
         self.bm25.build(chunks)
         self.bm25.save()
+        gc.collect()
 
         logger.info(
             "Reconstructed FAISS and BM25 indexes from Qdrant",

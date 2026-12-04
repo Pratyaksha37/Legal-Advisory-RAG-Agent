@@ -15,11 +15,11 @@ COPY --from=builder /usr/local/lib/python3.12/site-packages/ /usr/local/lib/pyth
 COPY src/ src/
 COPY scripts/ scripts/
 
-# Pre-download NLTK data and fastembed ONNX model so runtime startup stays fast and under 512Mi
-RUN python -c "import nltk; nltk.download('punkt', quiet=True); nltk.download('punkt_tab', quiet=True); nltk.download('stopwords', quiet=True)" \
-    && python -c "from fastembed import TextEmbedding; TextEmbedding('sentence-transformers/all-MiniLM-L6-v2', threads=1)"
+# Pre-download fastembed ONNX model so runtime startup stays fast and under 512Mi
+RUN python -c "from fastembed import TextEmbedding; TextEmbedding('sentence-transformers/all-MiniLM-L6-v2', threads=1)"
 
 ENV PYTHONPATH=/app
+ENV MALLOC_ARENA_MAX=2
 ENV TOKENIZERS_PARALLELISM=false
 ENV JOBLIB_START_METHOD=fork
 ENV OMP_NUM_THREADS=1

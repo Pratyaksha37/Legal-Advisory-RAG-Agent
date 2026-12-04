@@ -1,3 +1,4 @@
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -9,7 +10,10 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    llm_api_key: str = ""
+    llm_api_key: str = Field(
+        default="",
+        validation_alias=AliasChoices("LLM_API_KEY", "GROQ_API_KEY"),
+    )
     llm_base_url: str = "https://integrate.api.nvidia.com/v1"
     llm_model_name: str = "openai/gpt-oss-120b"
     llm_temperature: float = 1.0
@@ -35,6 +39,12 @@ class Settings(BaseSettings):
     confidence_threshold: float = 0.35
 
     cors_origins: str = "http://localhost:3000,http://localhost:5173"
+
+    qdrant_url: str = ""
+    qdrant_api_key: str = ""
+    qdrant_collection: str = "legal_documents"
+    qdrant_vector_size: int = 384
+    qdrant_timeout: float = 30.0
 
     log_level: str = "INFO"
     app_name: str = "legal-rag"

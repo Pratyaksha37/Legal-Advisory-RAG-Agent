@@ -31,7 +31,7 @@ async def ask(
     session_chunks = session.chunks if session and session.has_data else None
     if session:
         session.touch()
-    return await pipeline.ask(
+    return pipeline.ask(
         request.query,
         top_k=request.top_k,
         session_vectors=session_vectors,
@@ -95,9 +95,29 @@ async def upload_document(
 async def health(
     pipeline = Depends(get_pipeline),
 ) -> HealthResponse:
+    indexes_loaded = pipeline.retriever is not None
     return HealthResponse(
-        status="healthy",
+        status="healthy" if indexes_loaded else "degraded",
         version="0.1.0",
-        indexes_loaded=pipeline.retriever is not None,
+        indexes_loaded=indexes_loaded,
         model_loaded=pipeline.llm is not None,
     )
+
+
+@router.get("/health/ready")
+async def readiness(
+    pipeline = Depends(get_pipeline),
+):
+    from fastapi.responses import JSONResponse
+    from src.vectorstore import QdrantVectorStore
+
+    indexes_loaded = pipeline.retriever is not None
+    qdrant_status = QdrantVectorStore().health_check()
+    ready = indexes_loaded and (not qdrant_status["configured"] or qdrant_status["connected"])
+    payload = {
+        "ready": ready,
+        "indexes_loaded": indexes_loaded,
+        "model_loaded": pipeline.llm is not None,
+        "qdrant": qdrant_status,
+    }
+    return JSONResponse(content=payload, status_code=200 if ready else 503)

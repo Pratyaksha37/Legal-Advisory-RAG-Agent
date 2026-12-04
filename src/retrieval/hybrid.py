@@ -13,7 +13,7 @@ try:
 except ImportError:
     faiss = None
 
-from src.config.constants import CHUNKS_FILE
+from src.config.constants import BM25_CORPUS_FILE, BM25_INDEX_FILE, CHUNKS_FILE, FAISS_INDEX_FILE
 from src.config.settings import settings
 from src.core.exceptions import RetrievalError
 from src.core.logging import logger
@@ -23,6 +23,7 @@ from src.retrieval.faiss_index import FAISSIndexManager
 from src.retrieval.reranker import Reranker
 from src.retrieval.retrieval_config import RetrievalConfig
 from src.retrieval.retrieval_result import HybridResult, RetrievalResult
+from src.vectorstore.qdrant_store import QdrantVectorStore
 
 
 class HybridRetriever:
@@ -33,6 +34,7 @@ class HybridRetriever:
         embedding_model: EmbeddingModel | None = None,
         config: RetrievalConfig | None = None,
         reranker: Optional["Reranker"] = None,
+        qdrant_store: QdrantVectorStore | None = None,
     ):
         self.faiss = faiss_manager or FAISSIndexManager()
         self.bm25 = bm25_engine or BM25Engine()
@@ -45,11 +47,67 @@ class HybridRetriever:
         )
         self.chunks_by_id: dict[str, dict] = {}
         self.reranker = reranker
+        self.qdrant = qdrant_store or QdrantVectorStore()
 
     def load(self) -> None:
+        if self._local_artifacts_exist():
+            self.faiss.load()
+            self.bm25.load()
+            self._load_chunks()
+            return
+
+        if self.qdrant.is_configured:
+            logger.info("Local indexes not found; reconstructing from Qdrant")
+            self._reconstruct_from_qdrant()
+            return
+
         self.faiss.load()
         self.bm25.load()
         self._load_chunks()
+
+    def _local_artifacts_exist(self) -> bool:
+        faiss_file = self.faiss.index_path / FAISS_INDEX_FILE
+        bm25_file = self.bm25.index_path / BM25_INDEX_FILE
+        bm25_corpus_file = self.bm25.index_path / BM25_CORPUS_FILE
+        chunks_file = Path(settings.corpus_path) / CHUNKS_FILE
+        return (
+            faiss_file.exists()
+            and bm25_file.exists()
+            and bm25_corpus_file.exists()
+            and chunks_file.exists()
+        )
+
+    def _reconstruct_from_qdrant(self) -> None:
+        chunks, vectors = self.qdrant.fetch_all_points(with_vectors=True)
+        if not chunks or not vectors:
+            raise RetrievalError(
+                "Qdrant collection is empty or unavailable; run ingestion before starting the API"
+            )
+
+        corpus_dir = Path(settings.corpus_path)
+        corpus_dir.mkdir(parents=True, exist_ok=True)
+        with open(corpus_dir / CHUNKS_FILE, "w", encoding="utf-8") as f:
+            json.dump(chunks, f)
+        self.chunks_by_id = {c["chunk_id"]: c for c in chunks}
+
+        vectors_dict: dict[str, list[float]] = {}
+        chunk_map: dict[str, str] = {}
+        for i, (chunk, vec) in enumerate(zip(chunks, vectors)):
+            vid = f"vec/{i:08x}"
+            vectors_dict[vid] = vec
+            chunk_map[vid] = chunk["chunk_id"]
+
+        self.faiss.build(vectors_dict, chunk_map)
+        self.faiss.save()
+
+        self.bm25.build(chunks)
+        self.bm25.save()
+
+        logger.info(
+            "Reconstructed FAISS and BM25 indexes from Qdrant",
+            chunks=len(chunks),
+            collection=self.qdrant.collection_name,
+        )
 
     def _load_chunks(self) -> None:
         chunks_path = Path(settings.corpus_path) / CHUNKS_FILE

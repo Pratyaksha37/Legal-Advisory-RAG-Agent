@@ -41,7 +41,10 @@ async def lifespan(app: FastAPI):
         query_rewriter=LegalQueryExpander(),
         reranker=reranker,
     )
-    pipeline.initialize()
+    try:
+        pipeline.initialize()
+    except Exception as e:
+        logger.error("Pipeline initialization failed; starting in degraded mode", error=str(e))
     app.state.pipeline = pipeline
     app.state.telemetry = TelemetryLogger()
 
@@ -69,10 +72,13 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+cors_origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
+allow_credentials = "*" not in cors_origins
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
-    allow_credentials=True,
+    allow_origins=cors_origins,
+    allow_credentials=allow_credentials,
     allow_methods=["*"],
     allow_headers=["*"],
 )

@@ -6,6 +6,8 @@ import json
 import sys
 from pathlib import Path
 
+import faiss
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.config.constants import CHUNKS_FILE
@@ -31,6 +33,17 @@ def migrate(batch_size: int = 100) -> int:
     faiss_mgr = FAISSIndexManager()
     faiss_mgr.load()
 
+    index = faiss_mgr.index
+    if hasattr(index, "id_map") and hasattr(index, "index"):
+        inner_index = faiss.downcast_index(index.index)
+        id_map = faiss.vector_to_array(index.id_map)
+        pos_by_faiss_id = {int(fid): pos for pos, fid in enumerate(id_map)}
+        def _get_vec(fid: int) -> list[float]:
+            return inner_index.reconstruct(pos_by_faiss_id[fid]).tolist()
+    else:
+        def _get_vec(fid: int) -> list[float]:
+            return index.reconstruct(fid).tolist()
+
     chunks_by_id = {c["chunk_id"]: c for c in chunks}
     ordered_chunks = []
     ordered_vectors = []
@@ -39,7 +52,7 @@ def migrate(batch_size: int = 100) -> int:
         chunk = chunks_by_id.get(chunk_id)
         if not chunk:
             continue
-        vec = faiss_mgr.index.reconstruct(int(faiss_id)).tolist()
+        vec = _get_vec(int(faiss_id))
         enriched = dict(chunk)
         enriched.setdefault("chunk_index", idx)
         meta = dict(enriched.get("metadata") or {})

@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     llm_max_retries: int = 3
 
     use_cross_encoder: int = 0
-    embedding_model_name: str = "BAAI/bge-large-en-v1.5"
+    embedding_model_name: str = "all-MiniLM-L6-v2"
 
     corpus_path: str = "data/corpus"
     faiss_index_path: str = "data/indexes/faiss"

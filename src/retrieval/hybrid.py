@@ -245,39 +245,54 @@ class HybridRetriever:
         results: dict[str, RetrievalResult],
         chunks_by_id: dict[str, dict],
     ) -> None:
-        m = re.search(r'\b(?:article|section)\s+(\d+[A-Z]?)\b', query, re.IGNORECASE)
-        if not m:
+        matches = list(re.finditer(r'\b(article|section)\s+(\d+[A-Z]?)\b', query, re.IGNORECASE))
+        if not matches:
             return
-        target_num = m.group(1)
-        is_article = bool(re.search(r'\barticle\b', query, re.IGNORECASE))
-        for r in results.values():
-            if r.metadata.get("section_number") != target_num:
+
+        seen_targets: set[tuple[str, str]] = set()
+        for m in matches:
+            kind = m.group(1).lower()
+            target_num = m.group(2)
+            is_article = kind == "article"
+            key = (kind, target_num.upper())
+            if key in seen_targets:
                 continue
-            if is_article and r.act_name != "Constitution of India":
+            seen_targets.add(key)
+
+            boosted = False
+            for r in results.values():
+                if (r.metadata.get("section_number") or "").upper() != target_num.upper():
+                    continue
+                if is_article and r.act_name != "Constitution of India":
+                    continue
+                r.combined_score += 0.5
+                boosted = True
+                break
+
+            if boosted:
                 continue
-            r.combined_score += 0.5
-            return
-        for cid, chunk in chunks_by_id.items():
-            meta = chunk.get("metadata", {})
-            if meta.get("section_number") != target_num:
-                continue
-            if is_article and meta.get("act_name") != "Constitution of India":
-                continue
-            nr = RetrievalResult(
-                chunk_id=cid,
-                text=chunk.get("text", ""),
-                heading=chunk.get("heading"),
-                chunk_type=chunk.get("chunk_type", ""),
-                hierarchy_level=chunk.get("hierarchy_level", 0),
-                vector_score=0.0,
-                bm25_score=0.0,
-                combined_score=1.0,
-                document_title=meta.get("source_doc_title", ""),
-                act_name=meta.get("act_name"),
-                metadata=meta,
-            )
-            results[cid] = nr
-            return
+
+            for cid, chunk in chunks_by_id.items():
+                meta = chunk.get("metadata", {})
+                if (meta.get("section_number") or "").upper() != target_num.upper():
+                    continue
+                if is_article and meta.get("act_name") != "Constitution of India":
+                    continue
+                nr = RetrievalResult(
+                    chunk_id=cid,
+                    text=chunk.get("text", ""),
+                    heading=chunk.get("heading"),
+                    chunk_type=chunk.get("chunk_type", ""),
+                    hierarchy_level=chunk.get("hierarchy_level", 0),
+                    vector_score=0.0,
+                    bm25_score=0.0,
+                    combined_score=1.0,
+                    document_title=meta.get("source_doc_title", ""),
+                    act_name=meta.get("act_name"),
+                    metadata=meta,
+                )
+                results[cid] = nr
+                break
 
     @staticmethod
     def _normalize_combined_scores(results: dict[str, RetrievalResult]) -> None:

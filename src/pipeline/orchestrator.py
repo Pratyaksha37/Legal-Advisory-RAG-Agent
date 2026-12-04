@@ -96,7 +96,7 @@ class PipelineOrchestrator:
             )
 
             guardrail_results["retrieval"] = len(hybrid_result.results) > 0
-            if not hybrid_result.results:
+            if not hybrid_result.results and not self.llm:
                 response_text = self.prompt_builder.build_refusal_prompt("No relevant legal documents found.")
                 return self._build_response(query, response_text, guardrail_results, confidence_score, confidence_details, start_time, span_id, hybrid_result=None)
 

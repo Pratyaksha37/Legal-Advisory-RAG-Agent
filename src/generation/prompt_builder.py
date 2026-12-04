@@ -20,6 +20,8 @@ class PromptBuilder:
                 f"{act}\n"
                 f"{doc.text}\n\n"
             )
+        if not docs_section:
+            docs_section = "No indexed legal documents matched this query directly.\n"
         prompt = template.replace("{{ query }}", query).replace("{{ documents }}", docs_section)
         return prompt
 

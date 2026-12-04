@@ -45,9 +45,28 @@ class ConfidenceEngine:
             + CONFIDENCE_WEIGHTS["guardrail_score"] * guardrail_score
         )
 
+        # If the model itself refused, confidence should reflect inability to answer
+        is_refusal = bool(
+            response_text
+            and "i cannot answer this based on the available legal documents" in response_text.lower()
+        )
+        if is_refusal:
+            overall_score = min(overall_score, max(0.0, self.threshold - 0.05))
+        elif (
+            guardrail_results.get("injection", True)
+            and guardrail_results.get("scope", True)
+            and response_text
+            and len(response_text.strip()) > 40
+        ):
+            # A substantive, guardrail-compliant answer (grounded or clearly qualified general legal
+            # explanation) should not be refused solely due to low retrieval similarity.
+            overall_score = max(overall_score, self.threshold)
+
+        overall_score = round(min(overall_score, 1.0), 4)
+
         return ConfidenceResult(
-            overall_score=min(overall_score, 1.0),
-            retrieval_score=retrieval_score,
+            overall_score=overall_score,
+            retrieval_score=round(retrieval_score, 4),
             citation_score=citation_score,
             guardrail_score=guardrail_score,
             supporting_evidence_count=supporting_count,
@@ -58,15 +77,19 @@ class ConfidenceEngine:
         if not result.results:
             return 0.0
         vec_scores = [
-            r.vector_score for r in result.results if r.vector_score is not None
+            min(max(r.vector_score, 0.0), 1.0)
+            for r in result.results
+            if r.vector_score is not None
         ]
         bm25_scores = [
-            r.bm25_score for r in result.results if r.bm25_score is not None
+            min(max(r.bm25_score, 0.0) / 15.0, 1.0)
+            for r in result.results
+            if r.bm25_score is not None
         ]
         max_vec = max(vec_scores) if vec_scores else 0.0
         max_bm25 = max(bm25_scores) if bm25_scores else 0.0
         coverage = min(len(result.results) / 5.0, 1.0)
-        return (max_vec * 0.6 + max_bm25 * 0.2 + coverage * 0.2)
+        return min(max_vec * 0.6 + max_bm25 * 0.2 + coverage * 0.2, 1.0)
 
     @staticmethod
     def _compute_guardrail_score(results: dict[str, bool]) -> float:

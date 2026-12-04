@@ -14,10 +14,10 @@ class Settings(BaseSettings):
         default="",
         validation_alias=AliasChoices("LLM_API_KEY", "GROQ_API_KEY"),
     )
-    llm_base_url: str = "https://integrate.api.nvidia.com/v1"
+    llm_base_url: str = "https://api.groq.com/openai/v1"
     llm_model_name: str = "openai/gpt-oss-120b"
-    llm_temperature: float = 1.0
-    llm_max_tokens: int = 1024
+    llm_temperature: float = 0.0
+    llm_max_tokens: int = 4096
     llm_top_p: float = 1.0
     llm_timeout: float = 120.0
     llm_max_retries: int = 3

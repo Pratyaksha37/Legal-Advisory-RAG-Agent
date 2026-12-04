@@ -22,6 +22,10 @@ services:
         value: all-MiniLM-L6-v2
       - key: USE_CROSS_ENCODER
         value: "0"
+      - key: EMBEDDING_BACKEND
+        value: fastembed
+      - key: ASYNC_STARTUP
+        value: "1"
       - key: QDRANT_URL
         sync: false
       - key: QDRANT_API_KEY

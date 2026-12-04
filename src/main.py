@@ -41,12 +41,20 @@ async def lifespan(app: FastAPI):
         query_rewriter=LegalQueryExpander(),
         reranker=reranker,
     )
-    try:
-        pipeline.initialize()
-    except Exception as e:
-        logger.error("Pipeline initialization failed; starting in degraded mode", error=str(e))
     app.state.pipeline = pipeline
     app.state.telemetry = TelemetryLogger()
+
+    def _init_pipeline() -> None:
+        try:
+            pipeline.initialize()
+        except Exception as e:
+            logger.error("Pipeline initialization failed; running in degraded mode", error=str(e))
+
+    if os.environ.get("ASYNC_STARTUP", "0").strip().lower() in ("1", "true", "yes"):
+        threading.Thread(target=_init_pipeline, daemon=True).start()
+        logger.info("Background pipeline initialization started")
+    else:
+        _init_pipeline()
 
     cleanup_stop = threading.Event()
     def _cleanup_loop() -> None:

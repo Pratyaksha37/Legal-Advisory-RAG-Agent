@@ -28,7 +28,9 @@ def memory_qdrant():
 
 
 class TestQdrantVectorStore:
-    def test_unconfigured_health_check_does_not_crash(self):
+    def test_unconfigured_health_check_does_not_crash(self, monkeypatch):
+        monkeypatch.setattr(settings, "qdrant_url", "")
+        monkeypatch.setattr(settings, "qdrant_api_key", "")
         store = QdrantVectorStore(url="", api_key="", collection_name="test")
         assert store.is_configured is False
         health = store.health_check()

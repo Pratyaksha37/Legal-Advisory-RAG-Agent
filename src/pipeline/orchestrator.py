@@ -2,7 +2,6 @@ import time
 from typing import Optional
 
 from src.api.request_models import AskResponse, RetrievedDocInfo
-from src.telemetry.tracing import traceable
 from src.confidence import ConfidenceEngine
 from src.core.logging import logger
 from src.generation import LLMClient, PromptBuilder
@@ -55,8 +54,7 @@ class PipelineOrchestrator:
         except Exception as e:
             logger.warning("Embedding warmup failed", error=str(e))
 
-    @traceable(run_type="chain", name="pipeline_ask")
-    async def ask(
+    def ask(
         self,
         query: str,
         top_k: Optional[int] = None,

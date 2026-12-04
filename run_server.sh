@@ -2,7 +2,7 @@
 # Start the Legal RAG server with required environment variables
 # Prevents loky multiprocessing crash on Python 3.14
 
-USE_CROSS_ENCODER=false \
+USE_CROSS_ENCODER=0 \
 TOKENIZERS_PARALLELISM=false \
 JOBLIB_START_METHOD=fork \
 LOKY_MAX_CPU_COUNT=1 \

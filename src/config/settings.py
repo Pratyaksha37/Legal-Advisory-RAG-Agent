@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     llm_timeout: float = 120.0
     llm_max_retries: int = 3
 
-    use_cross_encoder: int = 0
+    use_cross_encoder: bool = False
     embedding_model_name: str = "all-MiniLM-L6-v2"
 
     corpus_path: str = "data/corpus"

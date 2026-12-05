@@ -1,3 +1,4 @@
+import gc
 import os
 import secrets
 import shutil
@@ -130,24 +131,30 @@ async def upload_document(
         tmppath = os.path.join(tmpdir, file.filename or "upload.pdf")
         with open(tmppath, "wb") as f:
             f.write(contents)
+        del contents
 
         data = load_document(tmppath)
         doc = CorpusBuilder().build_document(data)
+        del data
         chunk_result = HierarchicalChunker().chunk(doc)
+        del doc
         embedding_pipeline = EmbeddingPipeline()
-        vector_store = embedding_pipeline.embed_chunks(chunk_result)
+        vector_store = embedding_pipeline.embed_chunks(chunk_result, batch_size=8)
 
         chunk_dicts = [c.model_dump() for c in chunk_result.chunks]
+        del chunk_result
         vec_list = []
         chunk_ids = []
         for vid in vector_store.vector_ids:
             vec_list.append(vector_store.get_vector(vid))
             chunk_ids.append(vector_store.get_chunk_id(vid))
+        del vector_store
         vectors_array = np.array(vec_list, dtype=np.float32) if vec_list else np.empty((0, 384), dtype=np.float32)
 
         session = ephemeral_store.get_or_create(sid)
         session.add_document(chunk_dicts, vectors_array, chunk_ids, file.filename or "document.pdf")
         _set_session_cookie(http_response, sid, http_request)
+        gc.collect()
 
         return {
             "status": "ok",

@@ -15,8 +15,15 @@ class SessionData:
         self.history: list[dict[str, str]] = []
         self.created = time.time()
         self.last_active = self.created
+        self._upload_seq: int = 0
 
     def add_document(self, chunks: list[dict], vectors: np.ndarray, chunk_ids: list[str], file_name: str) -> None:
+        self._upload_seq += 1
+        for chunk in chunks:
+            meta = dict(chunk.get("metadata") or {})
+            meta["_upload_seq"] = self._upload_seq
+            meta["_doc_name"] = file_name
+            chunk["metadata"] = meta
         self.chunks.extend(chunks)
         self.chunk_ids.extend(chunk_ids)
         self.file_names.append(file_name)

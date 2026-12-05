@@ -102,6 +102,14 @@ class HierarchicalChunker(Chunker):
 
             parent_id = stack[-1].chunk_id if stack else None
 
+            chunk_meta = {
+                "source_doc_title": document.title,
+                "act_name": document.act_name,
+            }
+            page_num = self._page_for_offset(document, chunk_start)
+            if page_num is not None:
+                chunk_meta["page_number"] = page_num
+
             chunk = DocumentChunk(
                 chunk_id=f"chk/{uuid.uuid4().hex[:12]}",
                 document_id=document.id,
@@ -110,10 +118,7 @@ class HierarchicalChunker(Chunker):
                 hierarchy_level=boundary.level,
                 heading=boundary.heading,
                 chunk_type=boundary.label,
-                metadata={
-                    "source_doc_title": document.title,
-                    "act_name": document.act_name,
-                },
+                metadata=chunk_meta,
             )
             chunks.append(chunk)
             stack.append(chunk)
@@ -123,11 +128,23 @@ class HierarchicalChunker(Chunker):
     def _fallback_chunk(self, document: LegalDocument) -> list[DocumentChunk]:
         paragraphs = re.split(r"\n\n+", document.text.strip())
         chunks: list[DocumentChunk] = []
+        cursor = 0
 
         for para in paragraphs:
             para = para.strip()
             if not para or len(para) < 20:
                 continue
+            pos = document.text.find(para, cursor)
+            if pos >= 0:
+                cursor = pos + len(para)
+            chunk_meta = {
+                "source_doc_title": document.title,
+                "act_name": document.act_name,
+            }
+            if pos >= 0:
+                page_num = self._page_for_offset(document, pos)
+                if page_num is not None:
+                    chunk_meta["page_number"] = page_num
 
             chunk = DocumentChunk(
                 chunk_id=f"chk/{uuid.uuid4().hex[:12]}",
@@ -137,11 +154,15 @@ class HierarchicalChunker(Chunker):
                 hierarchy_level=0,
                 heading=None,
                 chunk_type="fallback",
-                metadata={
-                    "source_doc_title": document.title,
-                    "act_name": document.act_name,
-                },
+                metadata=chunk_meta,
             )
             chunks.append(chunk)
 
         return chunks
+
+    @staticmethod
+    def _page_for_offset(document: LegalDocument, offset: int) -> Optional[int]:
+        for start, end, page_num in document.metadata.get("page_offsets") or []:
+            if start <= offset <= end:
+                return page_num
+        return None

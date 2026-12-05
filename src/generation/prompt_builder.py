@@ -45,6 +45,21 @@ class PromptBuilder:
         )
         return prompt
 
+    def build_document_summary_prompt(self, query: str, documents: list[RetrievalResult]) -> str:
+        template = self._load_template("document_summary.txt")
+        docs_section = ""
+        for doc in documents:
+            meta = doc.metadata or {}
+            doc_name = meta.get("_doc_name") or doc.document_title or "Uploaded Document"
+            page = meta.get("page_number")
+            page_tag = f" [Page {page}]" if page is not None else ""
+            heading = f" ({doc.heading})" if doc.heading else ""
+            docs_section += (
+                f"--- Excerpt from {doc_name}{page_tag}{heading} ---\n"
+                f"{doc.text}\n\n"
+            )
+        return template.replace("{{ query }}", query).replace("{{ documents }}", docs_section)
+
     def build_refusal_prompt(self, reason: str) -> str:
         template = self._load_template("refusal.txt")
         return template.replace("{{ reason }}", reason)

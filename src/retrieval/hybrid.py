@@ -181,23 +181,22 @@ class HybridRetriever:
                 )
 
         if faiss is not None and session_vectors is not None and session_chunks is not None and len(session_vectors) > 0:
-            session_start = time.monotonic()
             qv = np.array([query_vec], dtype=np.float32)
             faiss.normalize_L2(qv)
             sv = session_vectors.copy()
             faiss.normalize_L2(sv)
             sims = qv @ sv.T
             top_session = np.argsort(-sims[0])[:max(3, k // 2)]
-            for idx in top_session:
+            for rank, idx in enumerate(top_session, start=1):
                 score = float(sims[0][idx])
-                if score < 0.1:
+                if score < 0.1 and rank > 1:
                     continue
                 chunk = session_chunks[idx] if idx < len(session_chunks) else {}
                 chunk_id = chunk.get("chunk_id", f"session/{idx}")
                 if chunk_id in results:
                     if results[chunk_id].vector_score is None or score > results[chunk_id].vector_score:
                         results[chunk_id].vector_score = score
-                        results[chunk_id].vector_rank = 0
+                        results[chunk_id].vector_rank = rank
                     continue
                 results[chunk_id] = RetrievalResult(
                     chunk_id=chunk_id,
@@ -205,11 +204,11 @@ class HybridRetriever:
                     heading=chunk.get("heading"),
                     chunk_type=chunk.get("chunk_type", "session"),
                     hierarchy_level=chunk.get("hierarchy_level", 0),
-                    vector_score=score,
-                    vector_rank=0,
+                    vector_score=max(score, 0.0),
+                    vector_rank=rank,
                     document_title=chunk.get("metadata", {}).get("source_doc_title", chunk.get("document_id", "Uploaded Document")),
                     act_name=chunk.get("metadata", {}).get("act_name", chunk.get("document_id", "Uploaded")),
-                    metadata=chunk.get("metadata", {}),
+                    metadata={**chunk.get("metadata", {}), "_is_session": True},
                 )
 
         self._compute_combined_scores(results)
@@ -217,6 +216,8 @@ class HybridRetriever:
         for r in results.values():
             if r.bm25_score is None and r.vector_score is not None:
                 r.combined_score = max(r.combined_score, r.vector_score * 0.8)
+            if r.metadata.get("_is_session"):
+                r.combined_score += 0.25
 
         self._boost_exact_match(query, results, self.chunks_by_id)
         self._normalize_combined_scores(results)

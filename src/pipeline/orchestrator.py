@@ -85,6 +85,15 @@ class PipelineOrchestrator:
                 response_text = self.prompt_builder.build_refusal_prompt(reason)
                 return self._build_response(query, response_text, guardrail_results, confidence_score, confidence_details, start_time, span_id, hybrid_result=None)
 
+            if session_chunks and self._is_document_summary_query(query):
+                return self._answer_document_summary(
+                    query=query,
+                    session_chunks=session_chunks,
+                    guardrail_results=guardrail_results,
+                    start_time=start_time,
+                    span_id=span_id,
+                )
+
             retrieval_query = query
             if self.query_rewriter:
                 retrieval_query = self.query_rewriter.rewrite(retrieval_query)
@@ -168,6 +177,127 @@ class PipelineOrchestrator:
             self.telemetry.complete(span_id, response=response_text, error=error)
 
         return self._build_response(query, response_text, guardrail_results, confidence_score, confidence_details, start_time, span_id, hybrid_result=hybrid_result)
+
+    @staticmethod
+    def _is_document_summary_query(query: str) -> bool:
+        return bool(
+            re.search(
+                r"\b(what\s+is\s+(?:this|the\s+uploaded)\s+(?:document|doc|pdf|file)\s+about|"
+                r"(?:summarize|summarise|overview|explain|describe)\s+(?:this|the\s+uploaded)\s+(?:document|doc|pdf|file)|"
+                r"what\s+(?:does|is\s+in)\s+(?:this|the\s+uploaded)\s+(?:document|doc|pdf|file))\b",
+                query,
+                re.IGNORECASE,
+            )
+        )
+
+    @staticmethod
+    def _select_summary_chunks(session_chunks: list[dict], max_chunks: int = 8, max_chars: int = 9000) -> list[dict]:
+        if not session_chunks:
+            return []
+
+        # Scope to the most recently uploaded document in the session when _upload_seq is present
+        seqs = [c.get("metadata", {}).get("_upload_seq") for c in session_chunks if c.get("metadata", {}).get("_upload_seq") is not None]
+        if seqs:
+            latest_seq = max(seqs)
+            doc_chunks = [c for c in session_chunks if c.get("metadata", {}).get("_upload_seq") == latest_seq]
+        else:
+            doc_chunks = list(session_chunks)
+
+        n = len(doc_chunks)
+        if n <= max_chunks:
+            indices = list(range(n))
+        else:
+            # Always include opening chunks (0, 1) + evenly spaced chunks through the end
+            indices = [0, 1]
+            remaining = max_chunks - 2
+            step = (n - 2) / remaining
+            for i in range(remaining):
+                idx = min(n - 1, int(2 + i * step))
+                if idx not in indices:
+                    indices.append(idx)
+            if (n - 1) not in indices and len(indices) < max_chunks:
+                indices.append(n - 1)
+            indices.sort()
+
+        selected: list[dict] = []
+        total_chars = 0
+        for idx in indices:
+            c = doc_chunks[idx]
+            text = (c.get("text") or "").strip()
+            if not text:
+                continue
+            if total_chars + len(text) > max_chars and selected:
+                break
+            selected.append(c)
+            total_chars += len(text)
+        return selected
+
+    def _answer_document_summary(
+        self,
+        query: str,
+        session_chunks: list[dict],
+        guardrail_results: dict[str, bool],
+        start_time: float,
+        span_id: str,
+    ) -> AskResponse:
+        from src.retrieval.retrieval_result import HybridResult, RetrievalResult
+
+        selected = self._select_summary_chunks(session_chunks)
+        total_text_len = sum(len((c.get("text") or "").strip()) for c in selected)
+        summary_results = [
+            RetrievalResult(
+                chunk_id=c.get("chunk_id", f"session/{i}"),
+                text=c.get("text", ""),
+                heading=c.get("heading"),
+                chunk_type=c.get("chunk_type", "session"),
+                hierarchy_level=c.get("hierarchy_level", 0),
+                vector_score=1.0,
+                combined_score=1.0,
+                document_title=c.get("metadata", {}).get("_doc_name")
+                or c.get("metadata", {}).get("source_doc_title", "Uploaded Document"),
+                act_name=c.get("metadata", {}).get("act_name"),
+                metadata=c.get("metadata", {}),
+            )
+            for i, c in enumerate(selected)
+        ]
+        hybrid_result = HybridResult(
+            results=summary_results,
+            query=query,
+            total_results=len(summary_results),
+        )
+        guardrail_results["retrieval"] = total_text_len >= 40
+
+        if total_text_len < 40:
+            response_text = self.disclaimer.append(
+                "The uploaded document appears to have insufficient or poorly extracted text to identify and summarize its contents reliably."
+            )
+            confidence_score = 0.2
+            confidence_details = {"retrieval": 0.0, "citation": 1.0, "guardrail": 0.67}
+            guardrail_results["confidence"] = False
+        else:
+            if self.llm:
+                gen_result = self.llm.generate(
+                    self.prompt_builder.build_document_summary_prompt(query, summary_results)
+                )
+                response_text = gen_result.text
+                self.telemetry.log_generation(span_id, gen_result.model, gen_result.usage, gen_result.latency_ms)
+            else:
+                first = summary_results[0]
+                response_text = f"Uploaded document ({first.document_title}):\n\n{first.text[:500]}"
+                self.telemetry.log_generation(span_id, "fallback", {"total_tokens": 0}, 0.0)
+
+            guardrail_results["citation"] = True
+            confidence_score = 0.85
+            confidence_details = {"retrieval": 0.9, "citation": 1.0, "guardrail": 1.0}
+            guardrail_results["confidence"] = True
+            response_text = self.disclaimer.append(response_text)
+
+        self.telemetry.log_guardrails(span_id, guardrail_results)
+        self.telemetry.log_confidence(span_id, confidence_score, confidence_details)
+        self.telemetry.complete(span_id, response=response_text, error=None)
+        return self._build_response(
+            query, response_text, guardrail_results, confidence_score, confidence_details, start_time, span_id, hybrid_result=hybrid_result
+        )
 
     def _build_response(
         self, query: str, response_text: str, guardrail_results: dict[str, bool],

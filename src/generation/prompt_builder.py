@@ -9,8 +9,24 @@ class PromptBuilder:
             template_dir = str(Path(__file__).parent / "templates")
         self.template_dir = Path(template_dir)
 
-    def build_grounded_prompt(self, query: str, documents: list[RetrievalResult]) -> str:
+    def build_grounded_prompt(
+        self,
+        query: str,
+        documents: list[RetrievalResult],
+        conversation_history: list[dict[str, str]] | None = None,
+    ) -> str:
         template = self._load_template("grounding.txt")
+        history_section = ""
+        if conversation_history:
+            lines = ["CONVERSATION HISTORY:"]
+            for turn in conversation_history[-8:]:
+                role = "User" if turn.get("role") == "user" else "Assistant"
+                content = (turn.get("content") or "").strip()
+                if len(content) > 600:
+                    content = content[:600] + "..."
+                lines.append(f"{role}: {content}")
+            history_section = "\n".join(lines) + "\n\n"
+
         docs_section = ""
         for doc in documents:
             heading = f" ({doc.heading})" if doc.heading else ""
@@ -22,7 +38,11 @@ class PromptBuilder:
             )
         if not docs_section:
             docs_section = "No indexed legal documents matched this query directly.\n"
-        prompt = template.replace("{{ query }}", query).replace("{{ documents }}", docs_section)
+        prompt = (
+            template.replace("{{ history }}", history_section)
+            .replace("{{ query }}", query)
+            .replace("{{ documents }}", docs_section)
+        )
         return prompt
 
     def build_refusal_prompt(self, reason: str) -> str:

@@ -40,6 +40,11 @@ class Settings(BaseSettings):
 
     cors_origins: str = "http://localhost:3000,http://localhost:5173"
 
+    session_ttl_seconds: int = 1800
+    session_cookie_name: str = "legal_rag_session"
+    session_cookie_secure: bool | None = None
+    session_cookie_samesite: str = ""
+
     qdrant_url: str = ""
     qdrant_api_key: str = ""
     qdrant_collection: str = "legal_documents"

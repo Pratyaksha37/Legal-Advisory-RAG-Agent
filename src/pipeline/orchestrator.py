@@ -1,3 +1,4 @@
+import re
 import time
 from typing import Optional
 
@@ -60,6 +61,7 @@ class PipelineOrchestrator:
         top_k: Optional[int] = None,
         session_vectors=None,
         session_chunks=None,
+        conversation_history: Optional[list[dict[str, str]]] = None,
     ) -> AskResponse:
         span_id = self.telemetry.start_query(query)
         start_time = time.monotonic()
@@ -83,10 +85,28 @@ class PipelineOrchestrator:
                 response_text = self.prompt_builder.build_refusal_prompt(reason)
                 return self._build_response(query, response_text, guardrail_results, confidence_score, confidence_details, start_time, span_id, hybrid_result=None)
 
+            retrieval_query = query
             if self.query_rewriter:
-                query = self.query_rewriter.rewrite(query)
+                retrieval_query = self.query_rewriter.rewrite(retrieval_query)
 
-            hybrid_result = self.retriever.retrieve(query, top_k=top_k, session_vectors=session_vectors, session_chunks=session_chunks)
+            if conversation_history and re.search(
+                r"\b(it|its|that|this|they|them|those|these|above|previous|same)\b",
+                query,
+                re.IGNORECASE,
+            ):
+                last_user = next(
+                    (t["content"] for t in reversed(conversation_history) if t.get("role") == "user" and t.get("content")),
+                    "",
+                )
+                if last_user:
+                    retrieval_query = f"{last_user} {retrieval_query}"
+
+            hybrid_result = self.retriever.retrieve(
+                retrieval_query,
+                top_k=top_k,
+                session_vectors=session_vectors,
+                session_chunks=session_chunks,
+            )
             self.telemetry.log_retrieval(
                 span_id,
                 [r.chunk_id for r in hybrid_result.results],
@@ -102,7 +122,11 @@ class PipelineOrchestrator:
 
             if self.llm:
                 gen_result = self.llm.generate(
-                    self.prompt_builder.build_grounded_prompt(query, hybrid_result.results)
+                    self.prompt_builder.build_grounded_prompt(
+                        query,
+                        hybrid_result.results,
+                        conversation_history=conversation_history,
+                    )
                 )
                 response_text = gen_result.text
                 self.telemetry.log_generation(span_id, gen_result.model, gen_result.usage, gen_result.latency_ms)

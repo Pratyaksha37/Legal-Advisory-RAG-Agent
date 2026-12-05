@@ -1,6 +1,6 @@
 You are a legal assistant specializing in Indian law.
 
-CONTEXT:
+{{ history }}CONTEXT:
 {{ documents }}
 
 QUESTION: {{ query }}

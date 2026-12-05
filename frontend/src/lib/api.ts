@@ -42,9 +42,9 @@ export interface UploadResponse {
 export async function askQuestion(query: string, topK = 10): Promise<AskResponse> {
   const res = await fetch(`${API_BASE}/ask`, {
     method: "POST",
+    credentials: "include",
     headers: {
       "Content-Type": "application/json",
-      "X-Session-Id": getSessionId(),
     },
     body: JSON.stringify({ query, top_k: topK }),
   });
@@ -60,9 +60,7 @@ export async function uploadDocument(file: File): Promise<UploadResponse> {
   form.append("file", file);
   const res = await fetch(`${API_BASE}/upload`, {
     method: "POST",
-    headers: {
-      "X-Session-Id": getSessionId(),
-    },
+    credentials: "include",
     body: form,
   });
   if (!res.ok) {
@@ -70,4 +68,11 @@ export async function uploadDocument(file: File): Promise<UploadResponse> {
     throw new Error(`Upload error ${res.status}: ${body}`);
   }
   return res.json();
+}
+
+export async function clearSession(): Promise<void> {
+  await fetch(`${API_BASE}/session`, {
+    method: "DELETE",
+    credentials: "include",
+  });
 }
